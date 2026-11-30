@@ -1,54 +1,82 @@
-# liumo 项目规则
+# liumo 项目规范
 
-## 项目定位与导航
+## 项目定位与核心功能
 
-liumo（留墨）是个人公众号新文章自动归档项目；当前单号 RSS 版本保存 Markdown、本地配图及来源信息，原页截图暂缓。
+liumo（留墨）是运行于本机 macOS 的个人微信公众号文章归档工具，基于 Python 3.14 标准库与 SQLite 实现（核心解析用 BeautifulSoup / markdownify，显式页面读取按需加载 Playwright + 本机 Chrome）。
 
-- 优先遵守用户全局 `AGENTS.md` 和用户最新明确指令；本文件仅补充项目业务与工程约定，不额外收紧全局授权原则，是项目规则唯一内容源。
-- 进入项目先读本文件和 [ROADMAP.md](/Users/chenge/project/liumo/ROADMAP.md) 。
-- 产品定义、数据流、工程边界和选型候选见 [PRODUCT_DESIGN.md](/Users/chenge/project/liumo/PRODUCT_DESIGN.md) ；当前使用入口见 [README.md](/Users/chenge/project/liumo/README.md) 。
-- 产品设计中的「已确认」来自用户明确需求；「建议」和「待验证」不能表述为已确认或已实现。
+- 单号 RSS 自动追更：通过 Wechat2RSS 公开 RSS 发现猫笔刀新文章，保存 Markdown、本地配图与元数据快照，带去重、失败恢复、上海时区门控与本机通知。
+- 手动链接归档（`save`）：使用项目专用 Chrome 会话立即读取任意公开公众号标准图文，独立保存原文正文与本地配图。
+- 历史导入与完整性维护（`history` / `verify` / `repair`）：支持按上海日期范围导入给定 RSS 输入，并提供三类归档的离线只读核验与显式单篇恢复。
 
-## 结构与工作流
+## 核心目录结构
 
-- 根目录维护项目规则、产品设计、当前进度和使用入口；不复制归墟的知识编译体系。
-- `goal/` 保留用户指定的 V1 路线重定向清单与验收记录；新增独立 Goal 按全局规则保存于 `goals/`，已有记录不搬移、不覆盖；V1 不开展旧实验路线。`validation/` 保存可行性验证程序，不作为已完成的 MVP；`tests/` 保存逻辑与页面构造样本测试；`examples/` 保存脱敏输入与页面样本；`docs/` 保存可复用技术结论；`evidence/` 只保存不含凭证的验证摘要与来源索引。新增子目录沿用所属目录职责。
-- `validation/js/` 仅保存离线 JS 语法分析辅助程序及固定 npm 清单，`validation/inline_scripts.py` 负责受限子进程与输出校验；Acorn 只解析输入，不执行文章脚本。输入只经 stdin／内存，输出限定类别与计数，不输出源码、AST、任意名称、值或解析错误原文；不下载页面脚本或连接微信。静态调用形状不证明实际运行、变量绑定或完整调用链。依赖仅安装于该目录，禁用生命周期脚本和用户 npm 配置。
-- 真实文章、截图和本机验证结果保存在忽略的 `archives/`；浏览器专用会话保存在忽略的 `.auth/`，不得使用或读取其他应用的账号会话。临时下载、测试运行结果和依赖缓存保存在 `.tmp/feasibility/`。
-- 归档内容、任务状态、日志、浏览器会话与凭证属于本机数据，按 `.gitignore` 隔离；示例必须脱敏。
-- 临时试验放入 `.tmp/<task-slug>/`；可复用的调研结论写入产品设计，实际证据与进度摘要写入 Roadmap。
-- 开发前先明确目标、边界、失败路径和验收方式；按「设计 → 技术验证 → 单篇归档 → 自动闭环 → 真实试用」推进。
+```text
+liumo/
+├── liumo/          # 正式产品代码（RSS 追更、手动 save、历史导入、完整性核验/修复、共享模块）
+├── tests/          # 分层测试（产品逻辑、显式本地浏览器回归、旧实验构造回归）
+├── tools/          # 只读静态质量检查与分层测试入口（不进入产品运行链）
+├── docs/           # 现行技术说明、验收结项报告与历史实验约束存档
+├── examples/       # 脱敏输入样本、构造页面与 LaunchAgent plist 模板
+├── evidence/       # 不含凭证的脱敏验证摘要与来源索引
+├── validation/     # 历史可行性验证与显式原页诊断（含 validation/js/ 离线 JS 语法分析）
+├── goal/           # 既有 V1 重定向施工清单（保留历史，不搬移、不覆盖）
+└── goals/          # 既有独立 Goal 记录（保留历史；新增 Goal 按全局规则入 .tmp/goals/）
+```
 
-## 工程边界
+本机运行数据与会话由 `.gitignore` 隔离，不入 Git：`archives/`（`maobidao/`、`manual/`、`mvp-samples/`）、`state/`（`maobidao/`、`manual/`）、`.auth/`（`manual-article/`）与 `.tmp/`；正式运行不依赖 `.tmp/`。
 
-- 自动追更是 MVP 必需能力；手动输入链接用于验证和补救，不能替代自动追更验收。
-- 用户已授权新增任意公众号文章链接的独立 `save` 入口，立即读取原文，不依赖 RSS；正文与本地配图归档，评论不请求、截图暂缓。职责见 `liumo/manual.py`，数据分属 `state/manual/`、`archives/manual/` 和 `.auth/manual-article/`，不改变自动追更账本或历史导入。仅使用项目专用正常浏览器会话，验证由用户正常完成，不轮换账号／UA 或自动操作验证码；无访问权限、付费、删除、身份未知均不得标完整。施工见 [链接归档 Goal](/Users/chenge/project/liumo/goals/20261022-0800-manual-url-archive.md) 。
-- V1 按用户最新确认交付 RSS 内容快照版：保存 RSS 提供的正文、本地配图及公开原链接；暂缓原页截图与原文发布时间核实，原文时间明确待核实，新增内容按启用后的首次发现暂存。RSS 内容完整性不能冒充已对照原文验证。不请求评论，记录 `not_requested`；截图记录 `deferred`，不伪造原页图片。
-- 自动追更维持猫笔刀单号，以 Wechat2RSS 公开 RSS 发现群发文章；历史入口已验收指定公众号、给定 RSS 输入及日期范围的处理能力；猫笔刀 2026 年全年覆盖仍未交付，来源清单尚缺。来源保留窗口不足时必须报告缺口，不能把可见窗口存完等同全年完成。stormzhang 自动追更与微信读书来源退出当前 MVP；历史记录保留。评论／代理／证书／页面脚本实验不进入运行链。
-- `liumo/` 保存单号 MVP 的 RSS 解析、RSS 快照归档、SQLite 状态与命令入口；原页诊断仅保留显式入口。`tests/test_mvp*.py` 保存对应失败路径及本地页面集成测试。正式共享实现位于 `liumo/common.py`、`render.py`、`browser.py`、`schedule.py`、`notify.py`；旧实验单向引用正式实现，正式运行不得导入 `validation`。浏览器驱动仅显式请求页面时加载，不调用旧实验控制器或凭证入口。`state/` 保存忽略的本机状态；正式文章在 `archives/maobidao/`，样本在独立忽略目录；运行不依赖 `.tmp/`。
-- 内容主存储使用可独立阅读的文件；运行时不默认接入大模型。
-- `liumo/integrity.py` 负责三类归档的离线只读核验，`liumo/repair.py` 负责显式单篇恢复；两者不进入每分钟 tick 的全库扫描。账本 complete 与文件完整性分别报告，修复先校验新产物再发布引用，旧文件保留。入口、互斥、数据范围与验收见 [完整性说明](/Users/chenge/project/liumo/docs/archive-integrity.md) 。
-- 新文章发现与单篇归档分开实现；只为当前公众号需求编写必要模块，不预建通用插件或爬虫框架。
-- exporter 只作为协议与设计参考，运行代码全部自行实现，不复制上游源码。HTTP、评论快照和凭证输入分别位于 `validation/http.py`、`validation/comments.py`、`validation/credentials.py`；HTTP 正文归档位于 `validation/http_archive.py`，Credential 列表候选位于 `validation/mp_source.py`。不默认使用公共代理、抓包、安装证书或修改系统代理，原页截图仍独立验收。
-- 实验执行不再附加逐轮授权、固定一次目录、新授权文件或前次回执哈希等审批门槛；已明确授权且对象、数据与操作范围不变的工作，按全局规则连续执行，只在关键歧义、范围扩大或新的重大风险时确认。系统和平台权限要求仍须遵守。
-- 每次运行可自动分配唯一运行目录以隔离数据，但目录不是授权单位；不覆盖旧归档、凭证、回执或删除标记获得重试。保留请求边界、有限重试、并发互斥、TLS 校验、凭证保护及实际系统恢复验收，不把取消重复审批理解为无限请求或扩大数据范围。
-- 旧实验的程序职责、字段范围和恢复说明见 [历史实验约束存档](/Users/chenge/project/liumo/docs/legacy-experiment-constraints.md) 。其中逐轮授权和单次目录审批条款已作废，不再作为现行项目规则。旧程序仍可能硬编码这些门槛，文档变更不等于代码迁移；若未来确需复用，应先按现行范围调整实现并验证，不伪造授权记录或绕过程序保护。V1 当前不运行这些历史实验。
-- 当前环境权限应在受支持的工具或客户端配置中解决；记录实际失败及未验证范围，不反复要求用户代跑命令，不通过普通终端、其他应用或更换通道绕过明确权限门禁。需要用户扫码、认证或真正新增授权时，集中说明具体动作及原因。
-- `complete` 以具体 `archive_kind` 的正文、配图与元数据验收：RSS 为 `rss_snapshot`，手动原文为 `manual_page_snapshot`；两者都不表示含评论／截图的整页归档。原文时间须独立核实，否则明确待核实；截图暂缓。旧实验结果不追溯改为通过。默认 RSS 追更不打开原文或读取账号会话；用户显式 save 才使用独立项目浏览器读取文章，旧原页样本入口不自动运行。
-- 运行设备为当前 Mac；按 `Asia/Shanghai` 每天 22:00、22:30、23:00、23:30 检查。离线恢复后在窗口外补查一次，错过多次合并；本机通知保留未来微信接入位置，当前不实现微信通知。
-- 用户级后台任务固定为 `local.liumo.maobidao`，配置位于 `/Users/chenge/Library/LaunchAgents/local.liumo.maobidao.plist`，只调用项目 tick。安装、启停及恢复按用户对应指令执行，先核对该任务和配置身份，不覆盖同名不同配置、不触碰其他任务。操作与证据见 [后台运行说明](/Users/chenge/project/liumo/docs/maobidao-scheduler.md) 。
-- 初始化时列表已有条目只建基线，不自动补历史。后续按首次发现暂存 RSS 新条目，上游延迟可能带来早于启用时间的发布；原文时间未核实就不作发布时间边界已通过声明。补抓受来源可访问范围约束，不承诺永久零漏存。
-- 历史导入使用独立本机账本和归档目录，不改追更基线、启用时间或调度。日期筛选以 RSS pubDate 转换到 Asia/Shanghai 后的日期为准，包含首尾日期；缺失／无效时间单独报告，不能用发现时间顶替。历史文件、正文及运行报告仍留在忽略目录，已有快照与变稿不静默覆盖。施工与全年验收见 [历史归档清单](/Users/chenge/project/liumo/goals/20261020-2339-rss-history.md) ，历史代码可随明确授权的工程快照版本化，是否交付以 Roadmap 验收状态为准；各标签的具体内容见版本管理说明。
-- 原文和已有归档不得静默覆盖、删改或用 AI 改写替代；检测到同源内容变化时保留旧结果并报告。
-- 登录失效或访问受限时记录并停止相关请求，不绕过验证码、付费边界或访问控制；凭证不进入代码、Git、普通日志或外部不可信服务。
-- liumo 与 guixu 独立维护；归档结果不自动触发归墟入库。
+## 文档入口
 
-## 验证与交付
+- 项目说明与使用手册：[README.md](README.md)
+- 当前进度与验证快照：[ROADMAP.md](ROADMAP.md)
+- 产品定义、数据流与选型边界：[PRODUCT_DESIGN.md](PRODUCT_DESIGN.md)
+- 开发环境、依赖分组与分层测试：[docs/development.md](docs/development.md)
+- 自动追更与后台调度：[docs/maobidao-mvp.md](docs/maobidao-mvp.md)、[docs/maobidao-scheduler.md](docs/maobidao-scheduler.md)
+- 手动链接归档与历史导入：[docs/manual-archive.md](docs/manual-archive.md)、[docs/history-import.md](docs/history-import.md)
+- 完整性核验与单篇修复：[docs/archive-integrity.md](docs/archive-integrity.md)
+- 分支、标签与公开边界：[docs/version-control.md](docs/version-control.md)
+- 历史实验约束存档与权限说明：[docs/legacy-experiment-constraints.md](docs/legacy-experiment-constraints.md)、[docs/execution-permissions.md](docs/execution-permissions.md)
 
-- Git 使用 `dev` 作为日常开发分支、`main` 作为通过相应检查的集成分支；同步优先使用 `--ff-only`，出现分叉先核对，不自动生成合并提交。基线采用附注 tag，指向 `main` 已核对的提交，再切回 `dev`；工程基线不代表产品试用验收完成。首次建仓及公开范围见 [版本管理说明](/Users/chenge/project/liumo/docs/version-control.md) 。
-- 验证事项和顺序以 Roadmap 为准；技术候选未经当前官方资料核对和样本验证，不写成已确定方案。
-- 文档修改后检查 Markdown 结构、内部链接、需求对应关系和已确认／建议／待验证状态。
-- 当前 MVP 入口为 `.venv/bin/python -m liumo --help`，历史验证入口仍为 `.venv/bin/python -m validation --help`；必需检查为 `.venv/bin/python -m unittest discover -s tests -v` 和 `.venv/bin/python -m tools.check --static-only`；分层测试及环境契约见 [开发说明](/Users/chenge/project/liumo/docs/development.md) 。浏览器集成测试必须显式使用 `LIUMO_BROWSER_TESTS=1`；跳过不等于通过。复现步骤及权限边界见 [README.md](/Users/chenge/project/liumo/README.md) 。
-- `tools/` 只保存只读静态质量检查与显式分层测试入口；核心依赖在 `requirements-core.txt`，可选页面依赖在 `requirements-browser.txt`，根依赖清单保留兼容安装入口，旧抓包环境独立。
-- 完成实现或影响项目状态的文档变更后更新 Roadmap；完成和验证记录使用操作时获取的北京时间。
-- 文件写入不包含 Git 提交、推送、公开发布、账号登录或安装系统调度的授权；后续按具体任务范围执行。
+## 约定与注意事项
+
+- 依赖与运行环境：使用项目 `.venv/`，核心依赖见 `requirements-core.txt`，显式页面读取另需 `requirements-browser.txt`（根 `requirements.txt` 保留兼容入口），旧抓包环境独立于 `.venv-capture/`。浏览器驱动仅在显式请求页面时延迟加载。
+- 模块边界与设计约束：正式共享实现位于 `liumo/`（`common.py`、`render.py`、`browser.py`、`schedule.py`、`notify.py`），旧实验可单向引用正式模块，**`liumo/` 严禁导入 `validation`**（由 `tools.check` 静态校验）。新文章发现与单篇归档分离；内容主存储为可独立阅读的文件，运行时不默认接入大模型；不预建通用爬虫或插件框架；exporter 仅作设计参考，不复制上游源码。
+- `complete` 与范围口径：`complete` 按 `archive_kind` 分别定义 -- RSS 为 `rss_snapshot`，手动原文为 `manual_page_snapshot`，均只代表对应类型的正文、配图与元数据齐全，不代表含评论或原页截图的整页归档。原页截图记为 `deferred`，评论记为 `not_requested`；RSS 原文发布时间保持待核实，手动入口独立核对。账本 `complete` 与文件完整性分开报告。
+- 自动追更与后台调度：按 `Asia/Shanghai` 每天 22:00、22:30、23:00、23:30 检查，离线恢复后在窗口外补查一次（错过多次合并），本机通知暂不接微信。初始化时已有列表仅记为 `baseline`、不自动补历史，**不要对已初始化的正式环境重复执行 `init`**。用户级后台任务固定为 `local.liumo.maobidao`（`/Users/chenge/Library/LaunchAgents/local.liumo.maobidao.plist`），只调用项目 `tick`。
+- 手动、历史与核验隔离：`save` 使用独立账本 `state/manual/`、归档 `archives/manual/` 与会话 `.auth/manual-article/`；`history` 使用独立账本与目录，按 RSS `pubDate` 转 `Asia/Shanghai` 筛选日期（含首尾），缺失或无效时间单列，来源保留窗口不足须报告缺口，不能把可见窗口存完等同全年覆盖。`verify` 与 `repair` 均为显式离线操作，不进入每分钟 `tick`；修复须先校验新产物再发布引用，并保留旧文件。
+- 暂缓范围与历史实验：`stormzhang` 自动追更、微信读书来源及抓包／代理／证书／评论实验退出当前 MVP，旧原页诊断仅保留显式 `validation page-sample`，不自动运行。旧实验曾附加的逐轮授权门槛已作废，但旧代码可能仍硬编码保护，复用前须先按现行范围重构验证。`validation/js/` 中 Acorn 仅经 stdin／内存离线解析，不执行文章脚本，输出限定类别与计数，依赖仅装于该目录且禁用生命周期脚本。
+- Git 与文档同步：`dev` 为日常开发分支，`main` 为集成验证分支，同步优先 `--ff-only`（分叉先核对，不自动合并提交），基线使用指向 `main` 的附注 tag 再切回 `dev`。`PRODUCT_DESIGN.md` 中「已确认」与「建议／待验证」须严格区分，未验证候选不得写成已确定方案；影响项目状态的改动同步更新 `ROADMAP.md` 并使用操作时北京时间。
+
+## 项目红线
+
+- 严禁静默覆盖、删改或用 AI 改写替代原文与已有归档；检测到同源内容变化时保留旧结果并报告。
+- 严禁伪造 `article.png`、将 RSS 完整性冒充已对照原文验证、将无权限／付费／删除／身份未知文章标为 `complete`，或追溯改写历史失败记录。
+- 严禁读取或复用其他应用的账号会话，严禁在正式运行链中引入评论抓取、公共代理、抓包、系统代理修改或证书安装；遇登录失效、验证码、付费墙或访问受限时立即停止并记录，由用户正常完成验证。
+- 严禁覆盖同名但非本项目配置的 LaunchAgent 或触碰其他系统任务；安装、启停、恢复前须核对配置身份。
+- `liumo` 与 `guixu` 独立维护，归档结果不得自动触发归墟入库，也不复制归墟知识编译体系。
+
+## 常用命令与验证
+
+入口查看与依赖安装（新建隔离环境时）：
+
+```bash
+.venv/bin/python -m liumo --help
+.venv/bin/python -m validation --help
+.venv/bin/python -m pip install -r requirements-core.txt      # 仅核心 RSS / 历史 / 核验
+.venv/bin/python -m pip install -r requirements-browser.txt   # 含显式 save 页面读取
+```
+
+日常局部改动（静态检查与产品逻辑定向快验）：
+
+```bash
+.venv/bin/python -m tools.check --static-only
+.venv/bin/python -m tools.check --suite product
+```
+
+跨模块核心改动或发布前（全量分层校验，显式启用本地浏览器，跳过不等于通过）：
+
+```bash
+.venv/bin/python -m tools.check --suite all
+# 等价原始 unittest 入口：
+LIUMO_BROWSER_TESTS=1 .venv/bin/python -m unittest discover -s tests -v
+```
